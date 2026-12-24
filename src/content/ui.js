@@ -171,7 +171,7 @@
       button.addEventListener('click', () => {
         onChange(option);
         press(option);
-        label.textContent = `回補秒數（累積滿 ${option} 秒後可用）`; // 已經錯過的畫面無法再補
+        label.textContent = `滿 ${option} 秒後可用`; // 已經錯過的畫面無法再補；文字要短，以免擠動按鈕
       });
       return button;
     });

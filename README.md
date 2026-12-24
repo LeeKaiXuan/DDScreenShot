@@ -4,13 +4,14 @@
 
 ## 安裝
 
-1. 開啟 `chrome://extensions`（Edge 為 `edge://extensions`）。
-2. 開啟「開發人員模式」。
-3. 按「載入未封裝項目」，選取這個資料夾。
-4. 重新整理已經開著的 YouTube 分頁。
-5. 到瀏覽器的下載設定，關閉「下載前詢問每個檔案的儲存位置」，否則每次存檔都可能跳出視窗。
+1. 到 [Releases](https://github.com/LeeKaiXuan/DDScreenShot/releases/latest) 下載 `DDScreenShot-v<版號>.zip`，解壓縮到固定的資料夾（安裝後不能移動或刪除）。
+2. 開啟 `chrome://extensions`（Edge 為 `edge://extensions`）。
+3. 開啟「開發人員模式」。
+4. 按「載入未封裝項目」，選取解壓縮後的資料夾。
+5. 重新整理已經開著的 YouTube 分頁。
+6. 到瀏覽器的下載設定，關閉「下載前詢問每個檔案的儲存位置」，否則每次存檔都可能跳出視窗。
 
-修改程式碼後，要在擴充功能頁按重新載入，再重新整理 YouTube 分頁。
+更新時，用新版的檔案取代同一個資料夾的內容，在擴充功能頁按重新載入，再重新整理 YouTube 分頁。自行修改程式碼後也一樣要重新載入。
 
 ## 教學
 
@@ -93,6 +94,16 @@
 - GIF 預設長邊 480 像素、錄製每秒 15 張（回補為 10 張）、無限循環、沒有聲音，最多 256 色。畫面變化大時，15 秒約可達 10 MB。
 - 受 DRM 保護的影片無法截圖。
 
+## 隱私
+
+不收集、也不傳送任何資料，擷取和編碼都在本機完成。
+
+| 權限 | 用途 |
+|---|---|
+| `downloads` | 把截圖和 GIF 存到下載資料夾 |
+| `storage` | 記住回補秒數 |
+| `www.youtube.com` | 在播放器加上按鈕並擷取畫面 |
+
 ## 調整
 
 可選秒數、每秒張數、記憶體上限、GIF 尺寸與長度、資料夾名稱等都在 `src/config.js`。
@@ -102,10 +113,12 @@
 1. 參考 `src/adapters/youtube.js` 開頭的介面說明，新增一個轉接器。
 2. 在 `manifest.json` 的 `host_permissions` 與 `content_scripts` 加入該網站。
 
-## 測試
+## 開發
 
-用瀏覽器開啟 `tests/naming.html` 可檢查命名規則，開啟 `tests/gif.html` 可檢查 GIF 編碼。
+分支、版號、發布與測試方式見 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
-## 素材來源
+## 授權
+
+程式碼以 [MIT](LICENSE) 授權。這是非官方專案，與 YouTube、Google 無關；擷取內容的著作權屬於原作者，使用前請確認符合相關規範。
 
 教學圖片取自 *Big Buck Bunny*，(c) copyright 2008, Blender Foundation / [www.bigbuckbunny.org](https://www.bigbuckbunny.org)，以 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 授權；畫面經過擷取、縮小並加上按鍵提示。

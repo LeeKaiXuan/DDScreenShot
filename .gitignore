@@ -14,3 +14,6 @@ DDScreenShot/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Python 快取
+__pycache__/

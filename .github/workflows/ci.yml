@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+    # edited：PR 改變目標分支時也要重新檢查版號
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: 版號規則測試
+        run: python3 tests/test_version.py
+      - name: 瀏覽器測試
+        run: |
+          failed=0
+          for page in tests/*.html; do
+            echo "== $page"
+            # 測試頁最後一行是「N / N 通過」；虛擬時間要給得夠長，GIF 測試才跑得完
+            result=$(timeout 120 google-chrome --headless --virtual-time-budget=100000000 --dump-dom "file://$PWD/$page" | sed -n '/<pre/,/<\/pre>/p') || true
+            echo "$result"
+            grep -qE '^([0-9]+) / \1 通過' <<< "$result" || { echo "::error::$page 未全部通過"; failed=1; }
+          done
+          exit $failed
+
+  version:
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 擋下來自 fork 的 PR
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::外部貢獻請改對 develop 發 PR"
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      # 簽出的是 PR 與 main 的合併結果，第一個上層 commit 就是 main
+      - name: 檢查版號
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: python3 scripts/version.py check "$BRANCH" HEAD^1

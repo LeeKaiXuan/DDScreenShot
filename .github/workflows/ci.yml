@@ -17,16 +17,7 @@ jobs:
       - name: 版號規則測試
         run: python3 tests/test_version.py
       - name: 瀏覽器測試
-        run: |
-          failed=0
-          for page in tests/*.html; do
-            echo "== $page"
-            # 測試頁最後一行是「N / N 通過」；虛擬時間要給得夠長，GIF 測試才跑得完
-            result=$(timeout 120 google-chrome --headless --virtual-time-budget=100000000 --dump-dom "file://$PWD/$page" | sed -n '/<pre/,/<\/pre>/p') || true
-            echo "$result"
-            grep -qE '^([0-9]+) / \1 通過' <<< "$result" || { echo "::error::$page 未全部通過"; failed=1; }
-          done
-          exit $failed
+        run: python3 scripts/run_browser_tests.py
 
   version:
     if: github.base_ref == 'main'

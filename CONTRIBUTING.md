@@ -37,7 +37,7 @@
 
 ## 測試
 
-- 用瀏覽器開啟 `tests/naming.html` 檢查命名規則，開啟 `tests/gif.html` 檢查 GIF 編碼。
+- 執行 `python scripts/run_browser_tests.py` 檢查命名規則和 GIF 編碼（需要 Chrome），也可以直接用瀏覽器開啟 `tests/` 裡的網頁。
 - 執行 `python tests/test_version.py` 檢查版號規則。
 
 CI 會在每個 PR 自動執行以上測試。

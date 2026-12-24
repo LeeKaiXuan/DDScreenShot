@@ -1,0 +1,16 @@
+# 截圖成品
+StreamShots/
+
+# 擴充功能打包檔與簽署私鑰（私鑰絕對不可公開）
+*.crx
+*.pem
+*.zip
+
+# 本機設定與系統檔
+.claude/
+.vscode/
+.idea/
+.env*
+Thumbs.db
+desktop.ini
+.DS_Store

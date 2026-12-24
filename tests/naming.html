@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>命名規則測試</title>
+<p>直接用瀏覽器開啟此檔即可執行。</p>
+<pre id="out"></pre>
+<script src="../src/config.js"></script>
+<script src="../src/naming.js"></script>
+<script>
+  const { sanitizeTitle, formatStreamTime, buildFilename } = StreamShot.naming;
+  const date = new Date(2026, 11, 24, 21, 30, 45, 678);
+  const cases = [
+    ['一般檔名', buildFilename({ date, title: '標題', streamSeconds: 5025.678, ext: 'png' }), '20261224-標題-01h23m45s678.png'],
+    ['沒有時間軸改用現實時間', buildFilename({ date, title: '標題', streamSeconds: null, ext: 'png' }), '20261224-標題-213045678.png'],
+    ['NaN 時間軸', buildFilename({ date, title: '標題', streamSeconds: NaN, ext: 'png' }), '20261224-標題-213045678.png'],
+    ['開播瞬間', formatStreamTime(0), '00h00m00s000'],
+    ['毫秒進位', formatStreamTime(59.9996), '00h01m00s000'],
+    ['超過 99 小時', formatStreamTime(360000), '100h00m00s000'],
+    ['禁用字元', sanitizeTitle('a<b>c:d"e/f\\g|h?i*j'), 'a＜b＞c：d＂e／f＼g｜h？i＊j'],
+    ['路徑跳脫', sanitizeTitle('../../x'), '／..／x'],
+    ['換行與連續空白', sanitizeTitle('  a\n\tb   c '), 'a b c'],
+    ['結尾句點', sanitizeTitle('title...'), 'title'],
+    ['空標題', sanitizeTitle(''), 'untitled'],
+    ['隱形字元', sanitizeTitle('a\u200bb\u202ec'), 'abc'],
+    ['截斷不切壞 emoji', sanitizeTitle('🎄'.repeat(100), 80), '🎄'.repeat(80)],
+  ];
+  const failed = cases.filter(([, actual, expected]) => actual !== expected);
+  out.textContent = cases.map(([name, actual, expected]) =>
+    actual === expected ? `通過  ${name}` : `失敗  ${name}\n      實際 ${actual}\n      預期 ${expected}`).join('\n') +
+    `\n\n${cases.length - failed.length} / ${cases.length} 通過`;
+</script>

@@ -1,6 +1,6 @@
 // 串接：找到影片 → 掛按鈕與快捷鍵 → 截圖 / 回補 → 存檔。
 (() => {
-  const { config, naming, frames, ui } = StreamShot;
+  const { config, naming, frames, ui } = DDScreenShot;
   const ERRORS = {
     NO_FRAME: '目前沒有可擷取的畫面',
     PROTECTED: '此影片受版權保護，無法截圖',
@@ -105,7 +105,7 @@
 
   // YouTube 是單頁應用，播放器也可能重建，因此定期對齊狀態
   function sync() {
-    adapter = StreamShot.adapters.find((a) => a.matches(location)) || null;
+    adapter = DDScreenShot.adapters.find((a) => a.matches(location)) || null;
     if (!adapter) {
       buffer.detach();
       buttons.remove();

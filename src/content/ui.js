@@ -42,7 +42,7 @@
       button.addEventListener('dblclick', (event) => event.stopPropagation());
       return button;
     };
-    const group = el('div', { id: 'streamshot-buttons' },
+    const group = el('div', { id: 'ddscreenshot-buttons' },
       make('capture', '截取目前畫面 (S)', onCapture),
       make('recall', '回補前幾秒 (Shift+S)', onRecall));
     group.style.cssText = 'display:inline-flex;align-items:center;height:100%;vertical-align:top';
@@ -86,7 +86,7 @@
 
   function ensureHost() {
     if (!host) {
-      host = el('div', { id: 'streamshot-overlay', popover: 'manual' });
+      host = el('div', { id: 'ddscreenshot-overlay', popover: 'manual' });
       host.style.cssText =
         'position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;' +
         'border:0;background:transparent;overflow:hidden;pointer-events:none';
@@ -141,7 +141,7 @@
   // 顯示挑選視窗；回傳選取的項目陣列（取消則為空陣列）
   function pick(entries, render) {
     raise();
-    const { formatStreamTime } = StreamShot.naming;
+    const { formatStreamTime } = DDScreenShot.naming;
     const newest = entries.at(-1).at;
     const previousFocus = document.activeElement;
 
@@ -258,5 +258,5 @@
     });
   }
 
-  StreamShot.ui = { createButtons, toast, pick };
+  DDScreenShot.ui = { createButtons, toast, pick };
 })();

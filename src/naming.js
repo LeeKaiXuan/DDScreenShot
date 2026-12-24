@@ -36,5 +36,5 @@
     return `${formatDate(date)}-${sanitizeTitle(title, maxTitleLength)}-${stamp}.${ext}`;
   }
 
-  StreamShot.naming = { sanitizeTitle, formatDate, formatClock, formatStreamTime, buildFilename };
+  DDScreenShot.naming = { sanitizeTitle, formatDate, formatClock, formatStreamTime, buildFilename };
 })();

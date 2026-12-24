@@ -11,9 +11,9 @@
     const receive = (event) => {
       try { info = JSON.parse(event.detail) || {}; } catch { /* 忽略格式不符的回應 */ }
     };
-    document.addEventListener('streamshot:response', receive, { once: true });
-    document.dispatchEvent(new CustomEvent('streamshot:request'));
-    document.removeEventListener('streamshot:response', receive);
+    document.addEventListener('ddscreenshot:response', receive, { once: true });
+    document.dispatchEvent(new CustomEvent('ddscreenshot:request'));
+    document.removeEventListener('ddscreenshot:response', receive);
     return info;
   }
 
@@ -21,7 +21,7 @@
   const isAd = () => Boolean(player()?.classList.contains('ad-showing'));
   const pageTitle = () => document.title.replace(/^\(\d+\)\s*/, '').replace(/\s*-\s*YouTube$/, '');
 
-  StreamShot.adapters.push({
+  DDScreenShot.adapters.push({
     matches: (loc) => loc.hostname === 'www.youtube.com' && /^\/(watch|live\/)/.test(loc.pathname),
 
     contentKey: () => new URLSearchParams(location.search).get('v') || location.pathname,

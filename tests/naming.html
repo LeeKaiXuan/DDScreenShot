@@ -6,7 +6,7 @@
 <script src="../src/config.js"></script>
 <script src="../src/naming.js"></script>
 <script>
-  const { sanitizeTitle, formatStreamTime, buildFilename } = StreamShot.naming;
+  const { sanitizeTitle, formatStreamTime, buildFilename } = DDScreenShot.naming;
   const date = new Date(2026, 11, 24, 21, 30, 45, 678);
   const cases = [
     ['一般檔名', buildFilename({ date, title: '標題', streamSeconds: 5025.678, ext: 'png' }), '20261224-標題-01h23m45s678.png'],

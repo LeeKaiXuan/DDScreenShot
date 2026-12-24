@@ -171,5 +171,5 @@
     return { blob: await toPng(await render(entry)), ext: 'png' };
   }
 
-  StreamShot.frames = { grab, toPng, render, encodeEntry, FrameBuffer };
+  DDScreenShot.frames = { grab, toPng, render, encodeEntry, FrameBuffer };
 })();

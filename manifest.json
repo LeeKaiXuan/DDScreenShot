@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "DDScreenShot 直播截圖",
-  "version": "0.1.0",
-  "description": "一鍵擷取直播畫面，並可回補前幾秒錯過的瞬間。",
+  "version": "0.2.0",
+  "description": "一鍵擷取直播畫面或錄成 GIF，並可回補前幾秒錯過的瞬間。",
   "minimum_chrome_version": "120",
   "permissions": ["downloads"],
   "host_permissions": ["https://www.youtube.com/*"],
@@ -17,6 +17,10 @@
     "recall": {
       "suggested_key": { "default": "Alt+Shift+S" },
       "description": "回補前幾秒的畫面"
+    },
+    "gif": {
+      "suggested_key": { "default": "Alt+G" },
+      "description": "開始或停止錄製 GIF"
     }
   },
   "content_scripts": [
@@ -31,6 +35,7 @@
       "js": [
         "src/config.js",
         "src/naming.js",
+        "src/gif.js",
         "src/adapters/youtube.js",
         "src/content/frames.js",
         "src/content/ui.js",

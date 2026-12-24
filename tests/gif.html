@@ -1,0 +1,96 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>GIF 編碼測試</title>
+<p>直接用瀏覽器開啟此檔即可執行。做法是編碼後再用瀏覽器解碼，與原圖比對。</p>
+<pre id="out">執行中…</pre>
+<script src="../src/config.js"></script>
+<script src="../src/gif.js"></script>
+<script>
+  // paint(x, y, n) 回傳第 n 格該像素的 [r, g, b]
+  const make = (count, width, height, ms, paint) => Array.from({ length: count }, (_, n) => {
+    const pixels = new Uint8ClampedArray(width * height * 4);
+    for (let i = 0; i < width * height; i++) pixels.set([...paint(i % width, Math.floor(i / width), n), 255], i * 4);
+    return { pixels, ms };
+  });
+
+  async function decode(blob) {
+    const decoder = new ImageDecoder({ data: await blob.arrayBuffer(), type: 'image/gif' });
+    await Promise.all([decoder.completed, decoder.tracks.ready]);
+    const track = decoder.tracks.selectedTrack;
+    const result = [];
+    for (let i = 0; i < track.frameCount; i++) {
+      const { image } = await decoder.decode({ frameIndex: i });
+      const canvas = new OffscreenCanvas(image.displayWidth, image.displayHeight);
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0);
+      result.push({ ms: image.duration / 1000, ...{ width: canvas.width, height: canvas.height },
+        pixels: context.getImageData(0, 0, canvas.width, canvas.height).data });
+      image.close();
+    }
+    return { frames: result, loops: track.repetitionCount };
+  }
+
+  // 每個色版的平均誤差
+  const meanError = (a, b) => {
+    let sum = 0;
+    for (let i = 0; i < a.length; i++) if (i % 4 !== 3) sum += Math.abs(a[i] - b[i]);
+    return sum / (a.length * 0.75);
+  };
+
+  let seed = 1;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const roundTrip = async (frames, width, height) => decode(await DDScreenShot.gif.encode(frames, width, height));
+
+  const cases = {
+    async '張數、尺寸、無限循環'() {
+      const { frames, loops } = await roundTrip(make(5, 37, 23, 100, (x, y, n) => [x * 6, y * 11, n * 50]), 37, 23);
+      return frames.length === 5 && frames[0].width === 37 && frames[0].height === 23 && loops === Infinity;
+    },
+    async '每秒 15 張時總長度不累積誤差'() {
+      const { frames } = await roundTrip(make(30, 8, 8, 1000 / 15, (x, y, n) => [n * 8, 0, 0]), 8, 8);
+      return Math.abs(frames.reduce((sum, f) => sum + f.ms, 0) - 2000) < 1;
+    },
+    async '少量顏色完全還原'() {
+      const source = make(4, 64, 64, 100, (x, y, n) => ((x + n * 8) & 16 ? [255, 0, 0] : [0, 0, 255]));
+      const { frames } = await roundTrip(source, 64, 64);
+      return frames.every((f, i) => meanError(f.pixels, source[i].pixels) === 0);
+    },
+    async '漸層誤差在可接受範圍'() {
+      const source = make(3, 256, 128, 100, (x, y, n) => [x, y * 2, (x + n * 40) & 255]);
+      const { frames } = await roundTrip(source, 256, 128);
+      return frames.every((f, i) => meanError(f.pixels, source[i].pixels) < 12);
+    },
+    async '雜訊畫面（塞滿 LZW 字典）'() {
+      const colors = [[0, 0, 0], [255, 255, 255], [255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0]];
+      const source = make(2, 320, 180, 100, () => colors[Math.floor(random() * colors.length)]);
+      const { frames } = await roundTrip(source, 320, 180);
+      return frames.length === 2 && frames.every((f, i) => meanError(f.pixels, source[i].pixels) === 0);
+    },
+    async '各種長度都能正確收尾'() {
+      for (let width = 1; width <= 700; width += 1) {
+        const source = make(1, width, 1, 100, () => (random() < 0.5 ? [0, 0, 0] : [255, 255, 255]));
+        const { frames } = await roundTrip(source, width, 1);
+        if (frames.length !== 1 || meanError(frames[0].pixels, source[0].pixels) !== 0) throw new Error(`寬度 ${width}`);
+      }
+      return true;
+    },
+    async '靜止畫面幾乎不佔空間'() {
+      const still = make(1, 160, 90, 100, () => [random() * 255, random() * 255, random() * 255])[0];
+      const one = await DDScreenShot.gif.encode([still], 160, 90);
+      const ten = await DDScreenShot.gif.encode(Array(10).fill(still), 160, 90);
+      return ten.size < one.size * 1.2;
+    },
+  };
+
+  (async () => {
+    const lines = [];
+    let passed = 0;
+    for (const [name, run] of Object.entries(cases)) {
+      let note = '';
+      const ok = await run().catch((error) => { note = `\n      ${error.message}`; return false; });
+      if (ok) passed++;
+      lines.push(`${ok ? '通過' : '失敗'}  ${name}${note}`);
+    }
+    out.textContent = `${lines.join('\n')}\n\n${passed} / ${lines.length} 通過`;
+  })();
+</script>

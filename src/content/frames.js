@@ -1,4 +1,4 @@
-// 擷取當下畫面，以及持續暫存最近幾秒的畫面。
+// 擷取當下畫面、持續暫存最近幾秒的畫面，以及錄製 GIF 用的連續畫面。
 (() => {
   // 能直接複製並還原的格式；其他格式（或讀不出格式時）改用 JPEG 暫存
   const RAW_FORMATS = new Set(['I420', 'I422', 'I444', 'NV12', 'RGBA', 'RGBX', 'BGRA', 'BGRX']);
@@ -10,7 +10,9 @@
 
   function drawToCanvas(source, width, height) {
     const canvas = new OffscreenCanvas(width, height);
-    canvas.getContext('2d').drawImage(source, 0, 0, width, height);
+    const context = canvas.getContext('2d');
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(source, 0, 0, width, height);
     return canvas;
   }
 
@@ -171,5 +173,82 @@
     return { blob: await toPng(await render(entry)), ext: 'png' };
   }
 
-  DDScreenShot.frames = { grab, toPng, render, encodeEntry, FrameBuffer };
+  const MAX_GAP = 1000; // 緩衝或暫停造成的空檔，在 GIF 裡最多停留這麼久
+
+  function gifSize(width, height, maxSide) {
+    const scale = Math.min(1, maxSide / Math.max(width, height));
+    return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+  }
+
+  // 一段 GIF 素材：{ width, height, frames: [{ pixels, ms }] }，只存縮小後的畫面
+  class Clip {
+    constructor(width, height, maxSide) {
+      Object.assign(this, gifSize(width, height, maxSide), { frames: [], duration: 0, lastAt: null });
+    }
+
+    add(pixels, at) {
+      const last = this.frames.at(-1);
+      if (last) {
+        last.ms = Math.min(at - this.lastAt, MAX_GAP);
+        this.duration += last.ms;
+      }
+      // 最後一張沒有下一張可以參考，先假設與前一張一樣久
+      this.frames.push({ pixels, ms: last?.ms ?? 100 });
+      this.lastAt = at;
+    }
+  }
+
+  async function clipFromEntries(entries, maxSide) {
+    const clip = new Clip(entries[0].width, entries[0].height, maxSide);
+    for (const entry of entries) {
+      const canvas = await render(entry, clip.width, clip.height);
+      clip.add(canvas.getContext('2d').getImageData(0, 0, clip.width, clip.height).data, entry.at);
+    }
+    return clip;
+  }
+
+  // 持續錄到 stop()。onFrame 在每張之後呼叫；isCurrent() 為 false（換了影片）、
+  // 錄滿或出錯時呼叫 onEnd(error)
+  class GifRecorder {
+    constructor(video, config, { isCurrent, onFrame, onEnd }) {
+      assertCapturable(video);
+      Object.assign(this, { video, config, isCurrent, onFrame, onEnd });
+      this.clip = new Clip(video.videoWidth, video.videoHeight, config.gifMaxSide);
+      this.context = new OffscreenCanvas(this.clip.width, this.clip.height)
+        .getContext('2d', { willReadFrequently: true });
+      this.context.imageSmoothingQuality = 'high';
+      this.lastSample = -Infinity;
+      this.schedule();
+    }
+
+    schedule() {
+      this.handle = this.video.requestVideoFrameCallback((now) => {
+        this.schedule();
+        this.sample(now);
+      });
+    }
+
+    sample(now) {
+      if (now - this.lastSample < 1000 / this.config.gifFps - 8) return; // 容差同 FrameBuffer
+      this.lastSample = now;
+      try {
+        if (!this.isCurrent()) return this.onEnd();
+        assertCapturable(this.video);
+        const { width, height } = this.clip;
+        this.context.drawImage(this.video, 0, 0, width, height);
+        this.clip.add(this.context.getImageData(0, 0, width, height).data, now);
+      } catch (error) {
+        return this.onEnd(error);
+      }
+      this.onFrame(this.clip.duration);
+      if (this.clip.duration >= this.config.gifMaxSeconds * 1000) this.onEnd();
+    }
+
+    stop() {
+      this.video.cancelVideoFrameCallback(this.handle);
+      return this.clip;
+    }
+  }
+
+  DDScreenShot.frames = { grab, toPng, render, encodeEntry, clipFromEntries, FrameBuffer, GifRecorder };
 })();

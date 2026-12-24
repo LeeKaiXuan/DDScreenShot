@@ -4,6 +4,9 @@
   const SVG = 'http://www.w3.org/2000/svg';
   const ICONS = {
     capture: ['M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.200L15 4H9Zm3 4.500a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9Zm0 2a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5Z'],
+    gif: ['M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm0 2v10h16V7H4Z',
+      'M6 9h4v1.500H7.500v3h1V12H10v3H6V9Zm5.500 0H13v6h-1.500V9Zm3 0H18v1.500h-2v1h1.500V13H16v2h-1.500V9Z'],
+    stop: ['M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z'],
     recall: ['M12 4a8 8 0 1 1-7.750 6h2.100A6 6 0 1 0 12 6v3.500L6.500 5 12 .5V4Z', 'M11 8.500h1.800v4l3 1.800-.9 1.500L11 13.500v-5Z'],
   };
 
@@ -26,7 +29,7 @@
     return svg;
   }
 
-  function createButtons({ onCapture, onRecall }) {
+  function createButtons({ onCapture, onRecall, onGif }) {
     const make = (name, label, handler) => {
       const button = el('button', { type: 'button', title: label }, icon(name));
       button.setAttribute('aria-label', label);
@@ -42,11 +45,20 @@
       button.addEventListener('dblclick', (event) => event.stopPropagation());
       return button;
     };
+    const gifButton = make('gif', '', onGif);
+    const setRecording = (on) => {
+      gifButton.replaceChildren(icon(on ? 'stop' : 'gif'));
+      gifButton.title = on ? '停止錄製並儲存 GIF (G)' : '錄製 GIF (G)';
+      gifButton.setAttribute('aria-label', gifButton.title);
+      gifButton.style.color = on ? '#ff4e45' : '#fff';
+    };
+    setRecording(false);
     const group = el('div', { id: 'ddscreenshot-buttons' },
       make('capture', '截取目前畫面 (S)', onCapture),
-      make('recall', '回補前幾秒 (Shift+S)', onRecall));
+      make('recall', '回補前幾秒 (Shift+S)', onRecall),
+      gifButton);
     group.style.cssText = 'display:inline-flex;align-items:center;height:100%;vertical-align:top';
-    return group;
+    return { group, setRecording };
   }
 
   const CSS = `
@@ -57,6 +69,7 @@
       border: 1px solid #ffffff24; border-radius: 8px; box-shadow: 0 4px 16px #0008; }
     .toast canvas { width: 96px; border-radius: 4px; flex: none; }
     .toast div { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+    .toast.recording::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #ff4e45; }
     .toast.error { border-color: #ff6b6b; }
     .backdrop { position: fixed; inset: 0; background: #000a; display: grid; place-items: center; pointer-events: auto; }
     .picker { box-sizing: border-box; width: min(1100px, 94vw); max-height: 94vh; display: flex; flex-direction: column;
@@ -77,6 +90,7 @@
     .hint { flex: 1; color: #aaa; font-size: 12px; }
     .footer button { font: inherit; padding: 8px 16px; border: 0; border-radius: 18px; cursor: pointer; background: #3a3a3a; color: #f1f1f1; }
     .footer button.primary { background: #3ea6ff; color: #0b0b0b; font-weight: 600; }
+    .footer button:disabled { opacity: .4; cursor: default; }
     .footer button:focus-visible { outline: 2px solid #fff; }
   `;
 
@@ -115,8 +129,8 @@
     return canvas;
   }
 
-  // 回傳 { done(text), fail(text) } 以更新同一則提示
-  function toast(text, { image, anchor } = {}) {
+  // 回傳 { update(text), done(text), fail(text) } 以更新同一則提示
+  function toast(text, { image, anchor, recording = false } = {}) {
     // 挑選視窗開著時不重新疊放，以免焦點被移走
     if (!root?.querySelector('.backdrop')) raise();
     const rect = anchor?.getBoundingClientRect();
@@ -125,20 +139,25 @@
 
     const label = el('div', { textContent: text });
     const node = el('div', { className: 'toast' });
+    node.classList.toggle('recording', recording);
     node.setAttribute('role', 'status');
     if (image) node.append(thumbnail(image, 192));
     node.append(label);
     toasts.append(node);
-    while (toasts.childElementCount > 4) toasts.firstElementChild.remove();
+    while (toasts.childElementCount > 4) toasts.querySelector('.toast:not(.recording)').remove();
 
     const close = (ms) => setTimeout(() => { node.remove(); lowerIfEmpty(); }, ms);
     return {
+      update(message, recording = false) {
+        node.classList.toggle('recording', recording);
+        label.textContent = message;
+      },
       done(message) { label.textContent = message; close(2000); },
       fail(message) { label.textContent = message; node.classList.add('error'); close(5000); },
     };
   }
 
-  // 顯示挑選視窗；回傳選取的項目陣列（取消則為空陣列）
+  // 顯示挑選視窗；回傳 { entries, gif }：選取的項目（取消則為空陣列），以及是否要做成 GIF
   function pick(entries, render) {
     raise();
     const { formatStreamTime } = DDScreenShot.naming;
@@ -154,9 +173,10 @@
       const strip = el('div', { className: 'strip' });
       const hint = el('div', { className: 'hint' });
       const saveButton = el('button', { className: 'primary', type: 'button' });
+      const gifButton = el('button', { type: 'button', disabled: entries.length < 2 });
       const cancelButton = el('button', { type: 'button', textContent: '取消 (Esc)' });
       const picker = el('div', { className: 'picker', tabIndex: -1 }, preview, strip,
-        el('div', { className: 'footer' }, hint, cancelButton, saveButton));
+        el('div', { className: 'footer' }, hint, cancelButton, gifButton, saveButton));
       picker.setAttribute('role', 'dialog');
       picker.setAttribute('aria-label', '回補前幾秒的畫面');
       const backdrop = el('div', { className: 'backdrop' }, picker);
@@ -171,7 +191,7 @@
           update();
         });
         node.addEventListener('dblclick', (event) => {
-          if (event.target.className !== 'check') finish([entry]);
+          if (event.target.className !== 'check') finish({ entries: [entry] });
         });
         return node;
       });
@@ -191,6 +211,7 @@
         const position = entry.streamSeconds == null ? '' : `${formatStreamTime(entry.streamSeconds)}　`;
         hint.textContent = `${position}${entry.jpeg ? 'JPEG' : '無損 PNG'}　←→ 移動・空白鍵 多選・Enter 儲存`;
         saveButton.textContent = selected.size ? `儲存 ${selected.size} 張 (Enter)` : '儲存這張 (Enter)';
+        gifButton.textContent = selected.size > 1 ? '選取範圍存成 GIF (G)' : '整段存成 GIF (G)';
 
         const wanted = current;
         const canvas = await render(entry);
@@ -209,8 +230,16 @@
         resolve(result);
       }
 
-      const save = () =>
-        finish(selected.size ? [...selected].sort((a, b) => a - b).map((i) => entries[i]) : [entries[current]]);
+      const cancel = () => finish({ entries: [] });
+      const save = () => finish({
+        entries: selected.size ? [...selected].sort((a, b) => a - b).map((i) => entries[i]) : [entries[current]],
+      });
+      // 選了兩張以上時，取最早到最晚之間的整段
+      const saveGif = () => {
+        if (entries.length < 2) return;
+        const range = selected.size > 1 ? entries.slice(Math.min(...selected), Math.max(...selected) + 1) : entries;
+        finish({ entries: range, gif: true });
+      };
 
       function swallow(event) {
         event.stopImmediatePropagation();
@@ -228,7 +257,8 @@
           Space: () => toggle(current),
           Enter: save,
           NumpadEnter: save,
-          Escape: () => finish([]),
+          KeyG: saveGif,
+          Escape: cancel,
         };
         const action = actions[event.code];
         if (!action) return;
@@ -238,8 +268,9 @@
       }
 
       saveButton.addEventListener('click', save);
-      cancelButton.addEventListener('click', () => finish([]));
-      backdrop.addEventListener('click', (event) => { if (event.target === backdrop) finish([]); });
+      gifButton.addEventListener('click', saveGif);
+      cancelButton.addEventListener('click', cancel);
+      backdrop.addEventListener('click', (event) => { if (event.target === backdrop) cancel(); });
       addEventListener('keydown', onKey, true);
       addEventListener('keyup', swallow, true);
 

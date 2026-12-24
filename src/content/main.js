@@ -19,7 +19,12 @@
     (seconds) => adapter.describe(seconds),
     () => Boolean(adapter?.isBufferable()),
   );
-  const buttons = ui.createButtons({ onCapture: capture, onRecall: recall, onGif: toggleGif });
+  const buttons = ui.createButtons({
+    onCapture: capture,
+    onRecall: () => recall(),
+    onGif: toggleGif,
+    onGifRecall: recallGif,
+  });
 
   function explain(error) {
     if (error?.name === 'SecurityError') return '此網站限制讀取影片畫面，無法截圖';
@@ -60,10 +65,11 @@
     }
   }
 
-  async function recall() {
+  // picker 決定用哪一種挑選視窗
+  async function recall(picker = ui.pick, minimum = 1) {
     if (!adapter || picking) return;
     const video = adapter.findVideo();
-    if (!buffer.entries.length) {
+    if (buffer.entries.length < minimum) {
       const reason = video?.mediaKeys ? new Error('PROTECTED') : buffer.error || new Error('NO_BUFFER');
       ui.toast('', { anchor: video }).fail(explain(reason));
       return;
@@ -71,7 +77,7 @@
     picking = true;
     let chosen;
     try {
-      chosen = await ui.pick(buffer.hold(), frames.render);
+      chosen = await picker(buffer.hold(), frames.render);
     } finally {
       picking = false;
       buffer.resume();
@@ -99,6 +105,10 @@
         (progress) => notice.update(`製作 GIF… ${Math.round(progress * 100)}%`));
       return save(blob, { ...info, ext: 'gif' });
     });
+  }
+
+  function recallGif() {
+    recall(ui.pickRange, 2);
   }
 
   function toggleGif() {
@@ -153,10 +163,9 @@
   addEventListener('keydown', (event) => {
     if (!adapter || picking || event.repeat || !['KeyS', 'KeyG'].includes(event.code)) return;
     if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event)) return;
-    if (event.code === 'KeyG' && event.shiftKey) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (event.code === 'KeyG') toggleGif();
+    if (event.code === 'KeyG') event.shiftKey ? recallGif() : toggleGif();
     else if (event.shiftKey) recall();
     else capture();
   }, true);
@@ -165,6 +174,7 @@
     if (message?.type === 'capture') capture();
     if (message?.type === 'recall') recall();
     if (message?.type === 'gif') toggleGif();
+    if (message?.type === 'gif-recall') recallGif();
   });
 
   // YouTube 是單頁應用，播放器也可能重建，因此定期對齊狀態

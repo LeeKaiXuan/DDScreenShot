@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+    # edited：PR 改變目標分支時也要重新檢查版號
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: 版號規則測試
+        run: python3 tests/test_version.py
+      - name: 瀏覽器測試
+        run: python3 scripts/run_browser_tests.py
+
+  version:
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 擋下來自 fork 的 PR
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::外部貢獻請改對 develop 發 PR"
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      # 簽出的是 PR 與 main 的合併結果，第一個上層 commit 就是 main
+      - name: 檢查版號
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: python3 scripts/version.py check "$BRANCH" HEAD^1

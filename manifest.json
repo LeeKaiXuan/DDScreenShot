@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DDScreenShot 直播截圖",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "description": "一鍵擷取直播畫面或錄成 GIF，並可回補前幾秒錯過的瞬間。",
   "minimum_chrome_version": "120",
   "permissions": ["downloads", "storage"],

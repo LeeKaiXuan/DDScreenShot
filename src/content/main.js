@@ -65,6 +65,19 @@
     }
   }
 
+  // 選過的秒數存在瀏覽器裡，所有分頁共用
+  function applySettings({ bufferSeconds }) {
+    if (config.bufferSecondsOptions.includes(bufferSeconds)) config.bufferSeconds = bufferSeconds;
+  }
+
+  function setBufferSeconds(bufferSeconds) {
+    applySettings({ bufferSeconds });
+    chrome.storage?.local.set({ bufferSeconds }).catch(() => {}); // 存不進去時，至少這個分頁有效
+  }
+
+  chrome.storage.local.get('bufferSeconds').then(applySettings, () => {});
+  chrome.storage.local.onChanged.addListener((changes) => applySettings({ bufferSeconds: changes.bufferSeconds?.newValue }));
+
   // picker 決定用哪一種挑選視窗
   async function recall(picker = ui.pick, minimum = 1) {
     if (!adapter || picking) return;
@@ -77,10 +90,13 @@
     picking = true;
     let chosen;
     try {
-      chosen = await picker(buffer.hold(), frames.render);
+      chosen = await picker(buffer.snapshot(), frames.render, {
+        value: config.bufferSeconds,
+        options: config.bufferSecondsOptions,
+        onChange: setBufferSeconds,
+      });
     } finally {
       picking = false;
-      buffer.resume();
     }
     if (chosen.gif) {
       const { date, title, streamSeconds } = chosen.entries[0];

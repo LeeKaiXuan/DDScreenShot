@@ -28,7 +28,6 @@
       this.video = null;
       this.entries = [];
       this.pool = [];       // 回收的 ArrayBuffer，避免每秒配置數十 MB
-      this.held = false;    // 挑選期間凍結
       this.busy = false;
       this.generation = 0;  // clear() 後，尚未完成的擷取一律作廢
       this.lastSample = -Infinity;
@@ -79,7 +78,7 @@
     async sample(now, mediaTime) {
       const { video, config } = this;
       const interval = 1000 / config.bufferFps;
-      if (this.held || this.busy || video.paused || video.mediaKeys || !this.isBufferable()) return;
+      if (this.busy || video.paused || video.mediaKeys || !this.isBufferable()) return;
       if (now - this.lastSample < interval - 8) return; // 8ms 容差，吸收影格間隔的抖動
       this.lastSample = now;
 
@@ -88,7 +87,7 @@
       try {
         const info = { at: now - this.pausedTotal, date: new Date(), ...this.describe(mediaTime) };
         const pixels = await this.store(video);
-        if (generation !== this.generation || this.held) return;
+        if (generation !== this.generation) return;
         this.entries.push({ ...info, ...pixels });
         this.evict(info.at - config.bufferSeconds * 1000);
         this.error = null;
@@ -104,9 +103,10 @@
       try {
         const width = frame.displayWidth;
         const height = frame.displayHeight;
-        const small = frame.codedWidth * frame.codedHeight <= this.config.losslessMaxPixels;
-        if (small && RAW_FORMATS.has(frame.format)) {
-          const size = frame.allocationSize();
+        const { losslessMaxPixels, losslessMaxBytes, bufferFps, bufferSeconds } = this.config;
+        const small = frame.codedWidth * frame.codedHeight <= losslessMaxPixels;
+        const size = small && RAW_FORMATS.has(frame.format) ? frame.allocationSize() : Infinity;
+        if (size * bufferFps * bufferSeconds <= losslessMaxBytes) {
           const data = this.takeBuffer(size);
           const init = {
             format: frame.format,
@@ -135,21 +135,15 @@
 
     evict(oldest) {
       while (this.entries.length && this.entries[0].at < oldest) {
-        const { data } = this.entries.shift();
-        if (data && this.pool.length < 2) this.pool.push(data);
+        const { data, shared } = this.entries.shift();
+        if (data && !shared && this.pool.length < 2) this.pool.push(data);
       }
     }
 
-    // 取走目前的暫存並凍結，直到 resume()
-    hold() {
-      this.held = true;
-      const entries = this.entries;
-      this.entries = [];
-      return entries;
-    }
-
-    resume() {
-      this.held = false;
+    // 目前暫存的快照；之後照常繼續累積。交出去的畫面不再回收，以免內容被新畫面覆寫
+    snapshot() {
+      for (const entry of this.entries) entry.shared = true;
+      return [...this.entries];
     }
   }
 

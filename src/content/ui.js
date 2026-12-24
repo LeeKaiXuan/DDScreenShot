@@ -94,6 +94,9 @@
     .hint { flex: 1; color: #aaa; font-size: 12px; }
     .footer button { font: inherit; padding: 8px 16px; border: 0; border-radius: 18px; cursor: pointer; background: #3a3a3a; color: #f1f1f1; }
     .footer button.primary { background: #3ea6ff; color: #0b0b0b; font-weight: 600; }
+    .seconds { display: flex; align-items: center; gap: 4px; color: #aaa; font-size: 12px; }
+    .seconds button { padding: 4px 10px; font-size: 12px; }
+    .seconds button[aria-pressed=true] { background: #f1f1f1; color: #0b0b0b; }
     .footer button:disabled { opacity: .4; cursor: default; }
     .footer button:focus-visible { outline: 2px solid #fff; }
   `;
@@ -161,9 +164,26 @@
     };
   }
 
+  function secondsControl({ value, options, onChange }) {
+    const label = el('span', { textContent: '回補秒數' });
+    const buttons = options.map((option) => {
+      const button = el('button', { type: 'button', textContent: option, title: `之後可回補前 ${option} 秒` });
+      button.addEventListener('click', () => {
+        onChange(option);
+        press(option);
+        label.textContent = `回補秒數（累積滿 ${option} 秒後可用）`; // 已經錯過的畫面無法再補
+      });
+      return button;
+    });
+    const press = (chosen) => buttons.forEach((button, i) => button.setAttribute('aria-pressed', options[i] === chosen));
+    press(value);
+    return el('div', { className: 'seconds' }, label, ...buttons);
+  }
+
   // 兩種挑選視窗共用的骨架：預覽、縮圖列、頁尾按鈕、鍵盤攔截。
+  // seconds: { value, options, onChange }，回補秒數的選擇。
   // start({ keys, update, onThumb, onThumbDouble }) 之後才開始顯示與接收操作
-  function openDialog(entries, render, label) {
+  function openDialog(entries, render, seconds, label) {
     raise();
     const previousFocus = document.activeElement;
     const newest = entries.at(-1).at;
@@ -175,7 +195,7 @@
     const preview = el('div', { className: 'preview' });
     const strip = el('div', { className: 'strip' });
     const hint = el('div', { className: 'hint' });
-    const footer = el('div', { className: 'footer' }, hint);
+    const footer = el('div', { className: 'footer' }, hint, secondsControl(seconds));
     const picker = el('div', { className: 'picker', tabIndex: -1 }, preview, strip, footer);
     picker.setAttribute('role', 'dialog');
     picker.setAttribute('aria-label', label);
@@ -258,8 +278,8 @@
     (entry.streamSeconds == null ? '' : `${DDScreenShot.naming.formatStreamTime(entry.streamSeconds)}　`);
 
   // 挑選截圖；回傳 { entries, gif }：選取的項目（取消則為空陣列），以及是否要做成 GIF
-  function pick(entries, render) {
-    const dialog = openDialog(entries, render, '回補前幾秒的畫面');
+  function pick(entries, render, seconds) {
+    const dialog = openDialog(entries, render, seconds, '回補前幾秒的畫面');
     const { thumbs } = dialog;
     const last = entries.length - 1;
     const selected = new Set();
@@ -320,8 +340,8 @@
   }
 
   // 挑選 GIF 的起點與終點，並循環預覽；回傳格式同 pick()。entries 至少要兩張
-  function pickRange(entries, render) {
-    const dialog = openDialog(entries, render, '把前幾秒做成 GIF');
+  function pickRange(entries, render, seconds) {
+    const dialog = openDialog(entries, render, seconds, '把前幾秒做成 GIF');
     const { thumbs } = dialog;
     const last = entries.length - 1;
     let start = 0;

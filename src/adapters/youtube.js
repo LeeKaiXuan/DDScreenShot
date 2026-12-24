@@ -21,8 +21,11 @@
   const isAd = () => Boolean(player()?.classList.contains('ad-showing'));
   const pageTitle = () => document.title.replace(/^\(\d+\)\s*/, '').replace(/\s*-\s*YouTube$/, '');
 
+  // 影片頁、/live/影片，以及 /@頻道/live 這類直接連到頻道直播的網址
+  const PATHS = /^\/(watch|live\/|(@[^/]+|(c|channel|user)\/[^/]+)\/live\/?$)/;
+
   DDScreenShot.adapters.push({
-    matches: (loc) => loc.hostname === 'www.youtube.com' && /^\/(watch|live\/)/.test(loc.pathname),
+    matches: (loc) => loc.hostname === 'www.youtube.com' && PATHS.test(loc.pathname),
 
     contentKey: () => new URLSearchParams(location.search).get('v') || location.pathname,
 
